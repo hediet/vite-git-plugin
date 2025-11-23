@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { readFileFromGit, gitRefExists } from './git-utils';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { readFileFromGit, gitRefExists, clearGitCache } from './git-utils';
 import { execSync } from 'child_process';
 
 // Mock child_process
@@ -8,6 +8,13 @@ vi.mock('child_process');
 describe('git-utils', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.useFakeTimers();
+    clearGitCache();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    clearGitCache();
   });
 
   describe('readFileFromGit', () => {
@@ -93,6 +100,45 @@ describe('git-utils', () => {
         'git show :src/file.js',
         { encoding: 'utf-8' }
       );
+    });
+
+    it('should cache reads within a short time window', () => {
+      const mockExecSync = vi.mocked(execSync);
+      
+      // First read
+      mockExecSync.mockReturnValueOnce('cached content');
+      const result1 = readFileFromGit('main', 'src/index.ts');
+      expect(result1).toBe('cached content');
+      expect(mockExecSync).toHaveBeenCalledTimes(1);
+
+      // Second read should use cache
+      const result2 = readFileFromGit('main', 'src/index.ts');
+      expect(result2).toBe('cached content');
+      expect(mockExecSync).toHaveBeenCalledTimes(1); // Still only 1 call
+
+      // After cache timeout, should read again
+      vi.advanceTimersByTime(150);
+      mockExecSync.mockReturnValueOnce('new content');
+      const result3 = readFileFromGit('main', 'src/index.ts');
+      expect(result3).toBe('new content');
+      expect(mockExecSync).toHaveBeenCalledTimes(2); // New call
+    });
+
+    it('should cache different files separately', () => {
+      const mockExecSync = vi.mocked(execSync);
+      mockExecSync.mockReturnValueOnce('content1').mockReturnValueOnce('content2');
+
+      const result1 = readFileFromGit('main', 'file1.js');
+      const result2 = readFileFromGit('main', 'file2.js');
+
+      expect(result1).toBe('content1');
+      expect(result2).toBe('content2');
+      expect(mockExecSync).toHaveBeenCalledTimes(2);
+
+      // Both should be cached
+      readFileFromGit('main', 'file1.js');
+      readFileFromGit('main', 'file2.js');
+      expect(mockExecSync).toHaveBeenCalledTimes(2); // No additional calls
     });
   });
 

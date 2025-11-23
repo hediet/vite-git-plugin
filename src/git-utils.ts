@@ -5,6 +5,17 @@ const readCache = new Map<string, string>();
 let cacheTimeout: NodeJS.Timeout | null = null;
 
 /**
+ * Clear the read cache immediately (exposed for testing)
+ */
+export function clearGitCache() {
+  readCache.clear();
+  if (cacheTimeout) {
+    clearTimeout(cacheTimeout);
+    cacheTimeout = null;
+  }
+}
+
+/**
  * Clear the read cache after a short delay to allow batching
  */
 function scheduleCacheClear() {
