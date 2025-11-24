@@ -19,13 +19,17 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:integration": "vitest run --config vitest.integration.config.ts",
-    "create-demo": "pwsh ./scripts/create-demo.ps1"
+    "create-demo": "node --experimental-strip-types ./scripts/create-demo.ts"
   },
   "keywords": [
     "vite",
     "plugin",
     "git"
   ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.6.0"
+  },
   "devDependencies": {
     "@playwright/test": "^1.56.1",
     "@types/node": "^20.10.0",

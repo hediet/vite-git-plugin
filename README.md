@@ -8,7 +8,6 @@ A Vite plugin that allows you to load files from git references (branches, tags,
 - 🔄 Automatic propagation: imported modules inherit the git reference from their importers
 - 🏷️ Works with branches, tags, and commit hashes
 - 🧪 Fully tested with unit and integration tests
-- 📦 TypeScript support
 
 ## Installation
 
