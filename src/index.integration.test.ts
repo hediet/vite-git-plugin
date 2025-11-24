@@ -5,6 +5,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { build, createServer, ViteDevServer } from 'vite';
 import { viteGitPlugin } from './index';
+import { chromium, Browser, Page } from 'playwright';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const testRepoPath = path.join(__dirname, '..', 'test-repo');
@@ -275,6 +276,105 @@ describe('viteGitPlugin integration tests', () => {
       if (server) {
         await server.close();
       }
+    }
+  }, 30000);
+
+  it('should hot reload when git index changes', async () => {
+    let server: ViteDevServer | undefined;
+    let browser: Browser | undefined;
+    let page: Page | undefined;
+    
+    try {
+      // Create version 3 in working directory (unstaged)
+      fs.writeFileSync(
+        path.join(testRepoPath, 'src', 'utils.js'),
+        'export const message = "working directory v3";'
+      );
+      
+      fs.writeFileSync(
+        path.join(testRepoPath, 'index.html'),
+        '<html><head></head><body><h1 id="heading">Loading...</h1><div id="app"></div><script type="module" src="/src/index.js"></script></body></html>'
+      );
+      
+      fs.writeFileSync(
+        path.join(testRepoPath, 'src', 'index.js'),
+        'import { message } from "./utils.js";\ndocument.getElementById("app").textContent = message;\ndocument.getElementById("heading").textContent = message;'
+      );
+
+      // Stage initial version (v3)
+      execSync('git add .', { cwd: testRepoPath });
+
+      // Create a dev server
+      server = await createServer({
+        root: testRepoPath,
+        plugins: [viteGitPlugin({ debug: true })],
+        server: {
+          port: 5175,
+          strictPort: true,
+        },
+        logLevel: 'error',
+      });
+
+      await server.listen();
+
+      // Launch browser
+      browser = await chromium.launch();
+      page = await browser.newPage();
+
+      // Navigate to page with git=index
+      await page.goto('http://localhost:5175/index.html?git=index');
+      
+      // Wait for initial content to load
+      await page.waitForSelector('#app');
+      let appText = await page.textContent('#app');
+      expect(appText).toBe('working directory v3');
+
+      // Set up console listener to detect reload
+      let reloadDetected = false;
+      page.on('console', msg => {
+        if (msg.text().includes('[vite-git-plugin] Git index changed, reloading')) {
+          reloadDetected = true;
+        }
+      });
+
+      // Now modify the file and stage it (update git index)
+      fs.writeFileSync(
+        path.join(testRepoPath, 'src', 'utils.js'),
+        'export const message = "working directory v4 - after stage";'
+      );
+      
+      execSync('git add src/utils.js', { cwd: testRepoPath });
+
+      // Wait for HMR to trigger reload (should happen within a few seconds)
+      // We'll wait for the content to change
+      await page.waitForFunction(
+        () => document.getElementById('app')?.textContent?.includes('v4'),
+        { timeout: 5000 }
+      );
+
+      // Verify new content is loaded
+      appText = await page.textContent('#app');
+      expect(appText).toBe('working directory v4 - after stage');
+      
+      // Verify reload was detected
+      expect(reloadDetected).toBe(true);
+
+    } finally {
+      if (page) {
+        await page.close();
+      }
+      if (browser) {
+        await browser.close();
+      }
+      if (server) {
+        await server.close();
+        // Give time for cleanup
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+      
+      // Reset git state
+      execSync('git reset HEAD', { cwd: testRepoPath });
+      execSync('git checkout .', { cwd: testRepoPath });
     }
   }, 30000);
 });

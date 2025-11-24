@@ -27,7 +27,9 @@
     "git"
   ],
   "devDependencies": {
+    "@playwright/test": "^1.56.1",
     "@types/node": "^20.10.0",
+    "playwright": "^1.56.1",
     "typescript": "^5.3.3",
     "vite": "^5.0.0",
     "vitest": "^1.0.0"

@@ -23,6 +23,7 @@ export function viteGitPlugin(options: ViteGitPluginOptions = {}): Plugin {
   const { debug = false } = options;
   let root: string | undefined;
   let server: any;
+  let gitIndexWatcher: fs.FSWatcher | null = null;
 
   function log(...args: any[]) {
     if (debug) {
@@ -48,7 +49,7 @@ export function viteGitPlugin(options: ViteGitPluginOptions = {}): Plugin {
         if (fs.existsSync(gitIndexPath)) {
           log('Watching git index for changes:', gitIndexPath);
           
-          fs.watch(gitIndexPath, (eventType) => {
+          gitIndexWatcher = fs.watch(gitIndexPath, (eventType) => {
             log('Git index changed event:', eventType);
             
             // Small delay to ensure git has finished writing
@@ -295,6 +296,14 @@ export function viteGitPlugin(options: ViteGitPluginOptions = {}): Plugin {
           throw new Error(`Failed to load HTML ${relativePath} from git ref ${gitRef}: ${error}`);
         }
       },
+    },
+    
+    closeBundle() {
+      // Clean up file watcher when server closes
+      if (gitIndexWatcher) {
+        gitIndexWatcher.close();
+        gitIndexWatcher = null;
+      }
     },
   };
 }
