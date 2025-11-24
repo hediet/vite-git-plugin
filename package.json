@@ -31,6 +31,8 @@
     "node": ">=22.6.0"
   },
   "devDependencies": {
+    "@actions/exec": "^1.1.1",
+    "@hediet/semver": "^0.2.2",
     "@playwright/test": "^1.56.1",
     "@types/node": "^20.10.0",
     "playwright": "^1.56.1",
